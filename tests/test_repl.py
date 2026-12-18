@@ -67,7 +67,7 @@ def test_compact_on_empty_conversation_is_a_no_op(monkeypatch, capsys):
 
     repl_with(monkeypatch, agent, ["/compact", "quit"])
 
-    assert "Nothing to compress" in capsys.readouterr().out
+    assert "Nothing to compact" in capsys.readouterr().out
 
 
 def test_save_writes_a_session_file(monkeypatch, tmp_path, capsys):

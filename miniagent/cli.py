@@ -99,9 +99,10 @@ def main():
 
     # resume saved session
     if args.resume:
-        loaded = load_session(args.resume)
+        loaded = load_session(args.resume, with_context=True)
         if loaded:
-            agent.messages, loaded_model = loaded
+            agent.messages, loaded_model, context_state = loaded
+            agent.context.restore(context_state, len(agent.messages))
             # restore the model from the saved session unless overridden by CLI
             if not args.model:
                 agent.llm.model = loaded_model
@@ -256,15 +257,18 @@ def _repl(agent: Agent, config: Config):
         if user_input == "/compact":
             from .context import estimate_tokens
             before = estimate_tokens(agent.messages)
-            compressed = agent.context.maybe_compress(agent.messages, agent.llm)
-            after = estimate_tokens(agent.messages)
+            compressed = agent.compact()
+            after = estimate_tokens(agent.context.prepare(
+                agent.messages, system=agent._system_content(), tools=agent._tool_schemas(),
+                output_tokens=agent.llm.extra.get("max_tokens", 0) if hasattr(agent.llm, "extra") else 0,
+            ))
             if compressed:
-                console.print(f"[green]Compressed: {before} → {after} tokens ({len(agent.messages)} messages)[/green]")
+                console.print(f"[green]Full history → request view: {before} → {after} estimated tokens[/green]")
             else:
-                console.print(f"[dim]Nothing to compress ({before} tokens, {len(agent.messages)} messages)[/dim]")
+                console.print(f"[dim]Nothing to compact ({before} estimated history tokens)[/dim]")
             continue
         if user_input == "/save":
-            sid = save_session(agent.messages, config.model)
+            sid = save_session(agent.messages, config.model, context=agent.context.state())
             console.print(f"[green]Session saved: {sid}[/green]")
             console.print(f"Resume with: miniagent -r {sid}")
             continue

@@ -11,6 +11,9 @@ which means it's done working and ready to report back.
 
 import concurrent.futures
 import inspect
+import os
+import uuid
+from pathlib import Path
 
 from .context import ContextManager
 from .llm import LLM
@@ -39,6 +42,7 @@ class Agent:
         self._tool_by_name = {t.name: t for t in self.tools}
         self.messages: list[dict] = []
         self.context = ContextManager(max_tokens=max_context_tokens)
+        self._tool_outputs = Path.home() / ".miniagent" / "tool-outputs" / uuid.uuid4().hex
         self.max_rounds = max_rounds
         self._system = system_prompt(self.tools)
         self.plan_mode = False  # toggled by /plan; while on, mutating tools are refused
@@ -50,7 +54,7 @@ class Agent:
 
         self._todo = next((t for t in self.tools if isinstance(t, TodoWriteTool)), None)
 
-    def _full_messages(self) -> list[dict]:
+    def _system_content(self) -> str:
         system = self._system
         # re-injected every round, like the task list below, so a toggle made
         # between turns takes effect on the very next request
@@ -62,7 +66,38 @@ class Agent:
             rendered = self._todo.render()
             if rendered:
                 system += "\n\n# Current task list\n" + rendered
-        return [{"role": "system", "content": system}] + self.messages
+        return system
+
+    def _full_messages(self) -> list[dict]:
+        system = self._system_content()
+        schemas = self._tool_schemas()
+        return [{"role": "system", "content": system}] + self.context.prepare(
+            self.messages, self.llm, system=system, tools=schemas,
+            output_tokens=self.llm.extra.get("max_tokens", 0) if hasattr(self.llm, "extra") else 0,
+        )
+
+    def _bounded_result(self, result: str) -> str:
+        """Limit a single result before it enters history, including one-line JSON."""
+        if len(result) <= 12_000:
+            return result
+        try:
+            self._tool_outputs.mkdir(parents=True, exist_ok=True, mode=0o700)
+            path = self._tool_outputs / f"{uuid.uuid4().hex}.txt"
+            with path.open("x", encoding="utf-8") as handle:
+                os.chmod(path, 0o600)
+                handle.write(result)
+            return (f"{result[:3500]}\n... {len(result)} characters total; "
+                    f"full result: {path} (use read_file with byte_offset to retrieve) ...\n{result[-1500:]}")
+        except OSError as exc:
+            return f"{result[:3500]}\n... result truncated; could not save full result: {exc} ...\n{result[-1500:]}"
+
+    def compact(self) -> bool:
+        before = (self.context.covered, self.context.summary)
+        system = self._system_content()
+        self.context.prepare(self.messages, self.llm, system=system,
+                             tools=self._tool_schemas(), force=True,
+                             output_tokens=self.llm.extra.get("max_tokens", 0) if hasattr(self.llm, "extra") else 0)
+        return before != (self.context.covered, self.context.summary)
 
     def _tool_schemas(self) -> list[dict]:
         return [t.schema() for t in self.tools]
@@ -70,7 +105,6 @@ class Agent:
     def chat(self, user_input: str, on_token=None, on_tool=None, on_reasoning=None) -> str:
         """Process one user message. May involve multiple LLM/tool rounds."""
         self.messages.append({"role": "user", "content": user_input})
-        self.context.maybe_compress(self.messages, self.llm)
 
         for _ in range(self.max_rounds):
             resp = self.llm.chat(
@@ -101,7 +135,7 @@ class Agent:
                     self.messages.append({
                         "role": "tool",
                         "tool_call_id": tc.id,
-                        "content": result,
+                        "content": self._bounded_result(result),
                     })
                 else:
                     # parallel execution for multiple tool calls
@@ -110,7 +144,7 @@ class Agent:
                         self.messages.append({
                             "role": "tool",
                             "tool_call_id": tc.id,
-                            "content": result,
+                            "content": self._bounded_result(result),
                         })
             except KeyboardInterrupt:
                 # Ctrl+C mid-execution would leave the assistant tool_calls
@@ -118,8 +152,7 @@ class Agent:
                 self._answer_pending_tool_calls(resp.tool_calls)
                 raise
 
-            # compress if tool outputs are big
-            self.context.maybe_compress(self.messages, self.llm)
+            # The next request builds a bounded projection; raw history stays intact.
 
         return "(reached maximum tool-call rounds)"
 
@@ -233,6 +266,7 @@ class Agent:
     def reset(self):
         """Clear conversation history."""
         self.messages.clear()
+        self.context.restore({}, 0)
         # a user-visible reset must not leak the dead conversation's checklist
         # into the next system prompt
         todo = self._tool_by_name.get("todo_write")

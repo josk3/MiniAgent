@@ -34,13 +34,13 @@ def _seed() -> list[dict]:
 
 
 def test_second_compression_summarizes_only_the_new_turns():
-    ctx = ContextManager(max_tokens=2000)
+    ctx = ContextManager(max_tokens=5000)
     llm = RecordingLLM()
     messages = _seed()
 
-    ctx.maybe_compress(messages, llm)
+    ctx.prepare(messages, llm, force=True)
     _chatty_rounds(messages, "second")
-    ctx.maybe_compress(messages, llm)
+    ctx.prepare(messages, llm, force=True)
 
     assert len(llm.payloads) == 2
     assert "task 0" in llm.payloads[0]
@@ -53,29 +53,30 @@ def test_second_compression_summarizes_only_the_new_turns():
 
 
 def test_prior_summary_is_carried_forward_verbatim():
-    ctx = ContextManager(max_tokens=2000)
+    ctx = ContextManager(max_tokens=5000)
     llm = RecordingLLM()
     messages = _seed()
 
-    ctx.maybe_compress(messages, llm)
+    ctx.prepare(messages, llm, force=True)
     _chatty_rounds(messages, "second")
-    ctx.maybe_compress(messages, llm)
+    ctx.prepare(messages, llm, force=True)
     _chatty_rounds(messages, "third")
-    ctx.maybe_compress(messages, llm)
+    ctx.prepare(messages, llm, force=True)
 
-    head = messages[0]["content"]
+    head = ctx.summary
     assert "summary#1" in head
     assert "summary#2" in head
     assert "summary#3" in head
 
 
 def test_hard_collapse_also_preserves_the_earlier_summary():
-    ctx = ContextManager(max_tokens=2000)
+    ctx = ContextManager(max_tokens=5000)
     llm = RecordingLLM()
     messages = _seed()
-    ctx.maybe_compress(messages, llm)
+    ctx.prepare(messages, llm, force=True)
     _chatty_rounds(messages, "second", count=10)
 
-    ctx._hard_collapse(messages, llm)
+    ctx.prepare(messages, llm, force=True)
 
-    assert "summary#1" in messages[0]["content"]
+    assert "summary#1" in ctx.summary
+    assert messages[0]["content"].startswith("the deploy key")

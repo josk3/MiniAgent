@@ -1,5 +1,8 @@
 # Surviving a long task in a finite window
 
+> **Historical note (2026-12-19):** This article describes the previous in-place compaction implementation. The current code retains history and builds a per-request view; see [context management](../docs/context-management.md).
+
+
 An agent has one physical constraint it can't get around: the context window is only so big.
 
 And coding tasks happen to be prolific token producers. The model reads a thousand-line file, and those thousand lines, line numbers and all, go into the history; it runs a test, and several hundred lines of output go into the history; it greps once, and dozens of matches go into the history. A halfway-decent task running a dozen-odd rounds burns tens of thousands of tokens. Once the window fills, either the API errors or you have to cut the history, and cut it badly and the agent starts "forgetting": a file it read earlier it reads again, a decision it just made it overturns.

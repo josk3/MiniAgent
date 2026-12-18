@@ -148,33 +148,38 @@ def test_estimate_tokens_tiered_by_content():
     assert _approx_tokens(cjk) > 150
 
 
-def test_context_snip():
+def test_context_snip_keeps_original_history():
     ctx = ContextManager(max_tokens=3000)
-    msgs = [
-        {"role": "tool", "tool_call_id": "t1", "content": "x\n" * 1000},
-    ]
-    before = estimate_tokens(msgs)
-    ctx._snip_tool_outputs(msgs)
-    after = estimate_tokens(msgs)
-    assert after < before
+    msgs = [{"role": "user", "content": "task"},
+            {"role": "assistant", "content": None, "tool_calls": [{"id": "t1"}]},
+            {"role": "tool", "tool_call_id": "t1", "content": "x" * 4000}]
+    for i in range(8):
+        msgs.extend([{"role": "user", "content": str(i)}, {"role": "assistant", "content": "ok"}])
+    view = ctx.prepare(msgs)
+    assert msgs[2]["content"] == "x" * 4000
+    assert "omitted" in view[2]["content"]
+    assert estimate_tokens(view) < estimate_tokens(msgs)
 
 
-def test_context_compress():
-    ctx = ContextManager(max_tokens=2000)
+def test_context_compress_projects_without_discarding_history():
+    ctx = ContextManager(max_tokens=4000)
     msgs = []
     for i in range(20):
-        msgs.append({"role": "user", "content": f"msg {i} " + "a" * 200})
-        msgs.append({"role": "tool", "tool_call_id": f"t{i}", "content": "b" * 2000})
-    before = estimate_tokens(msgs)
-    ctx.maybe_compress(msgs, None)
-    after = estimate_tokens(msgs)
-    assert after < before
-    assert len(msgs) < 40  # should be compressed
+        msgs.extend([{"role": "user", "content": f"msg {i} " + "a" * 200},
+                     {"role": "assistant", "content": "b" * 200}])
+
+    class Summarizer:
+        def chat(self, messages):
+            return type("Reply", (), {"content": "summary"})()
+
+    view = ctx.prepare(msgs, Summarizer())
+    assert len(msgs) == 40
+    assert ctx.covered > 0
+    assert "summary" in view[0]["content"]
+    assert estimate_tokens(view) < estimate_tokens(msgs)
 
 
 def test_safe_split_never_orphans_a_tool_message():
-    """The kept tail must not begin with a 'tool' message - it would be severed
-    from the assistant tool_calls that produced it, which the API rejects."""
     ctx = ContextManager(max_tokens=1000)
     messages = [
         {"role": "user", "content": "do it"},
@@ -186,19 +191,17 @@ def test_safe_split_never_orphans_a_tool_message():
     assert messages[split].get("role") != "tool"
 
 
-def test_compress_never_leaves_an_orphan_tool_reply():
-    """After summarisation every tool reply must still follow its tool_calls."""
-    ctx = ContextManager(max_tokens=2000)
+def test_request_projection_keeps_tool_replies_paired():
+    ctx = ContextManager(max_tokens=10000)
     msgs = []
-    for i in range(20):
-        msgs.append({"role": "user", "content": f"msg {i} " + "a" * 200})
-        msgs.append({"role": "assistant", "content": None, "tool_calls": [{"id": f"c{i}"}]})
-        msgs.append({"role": "tool", "tool_call_id": f"c{i}", "content": "b" * 800})
-    ctx.maybe_compress(msgs, None)
-    for i, m in enumerate(msgs):
+    for i in range(14):
+        msgs.extend([{"role": "user", "content": str(i)},
+                     {"role": "assistant", "content": None, "tool_calls": [{"id": f"c{i}"}]},
+                     {"role": "tool", "tool_call_id": f"c{i}", "content": "b" * 800}])
+    view = ctx.prepare(msgs)
+    for i, m in enumerate(view):
         if m.get("role") == "tool":
-            prev = msgs[i - 1]
-            assert prev.get("role") == "tool" or prev.get("tool_calls"), f"orphan tool at {i}"
+            assert view[i - 1].get("role") == "tool" or view[i - 1].get("tool_calls")
 
 
 # --- Session ---

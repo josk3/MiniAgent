@@ -38,7 +38,7 @@ def _session_path(session_id: str) -> Path:
     return path
 
 
-def save_session(messages: list[dict], model: str, session_id: str | None = None) -> str:
+def save_session(messages: list[dict], model: str, session_id: str | None = None, context: dict | None = None) -> str:
     """Save conversation to disk. Returns the session ID."""
     SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -49,6 +49,7 @@ def save_session(messages: list[dict], model: str, session_id: str | None = None
         "model": model,
         "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "messages": messages,
+        "context": context or {},
     }
 
     path = _session_path(session_id)
@@ -56,15 +57,16 @@ def save_session(messages: list[dict], model: str, session_id: str | None = None
     return session_id
 
 
-def load_session(session_id: str) -> tuple[list[dict], str] | None:
-    """Load a saved session. Returns (messages, model) or None."""
+def load_session(session_id: str, *, with_context: bool = False) -> tuple | None:
+    """Load saved history/model, optionally including compression state."""
     path = _session_path(session_id)
     if not path.exists():
         return None
 
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return data["messages"], data["model"]
+        result = (data["messages"], data["model"])
+        return (*result, data.get("context", {})) if with_context else result
     except (json.JSONDecodeError, UnicodeDecodeError, KeyError, OSError):
         # a corrupt or truncated session file shouldn't crash resume
         return None
