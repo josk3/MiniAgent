@@ -2,9 +2,9 @@
 
 import pytest
 
-from corecoder import Config, checkpoints, cli
-from corecoder import llm as llm_module
-from corecoder.tools import ALL_TOOLS
+from miniagent import Config, checkpoints, cli
+from miniagent import llm as llm_module
+from miniagent.tools import ALL_TOOLS
 
 
 @pytest.fixture(autouse=True)

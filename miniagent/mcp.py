@@ -26,7 +26,7 @@ from .tools.base import Tool
 
 log = logging.getLogger(__name__)
 
-CONFIG_FILE = Path.home() / ".corecoder" / "mcp.json"
+CONFIG_FILE = Path.home() / ".miniagent" / "mcp.json"
 PROTOCOL_VERSION = "2025-06-18"
 INIT_TIMEOUT = 15  # seconds for initialize + tools/list at startup
 CALL_TIMEOUT = 60  # seconds for one tools/call
@@ -83,7 +83,7 @@ class MCPClient:
         initialized = self._request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": {"name": "corecoder", "version": __version__},
+            "clientInfo": {"name": "miniagent", "version": __version__},
         }, INIT_TIMEOUT)
         if not isinstance(initialized, dict) or not isinstance(initialized.get("capabilities", {}), dict):
             raise MCPError("MCP initialization capabilities must be an object")

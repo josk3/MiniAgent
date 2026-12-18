@@ -18,7 +18,7 @@ import json
 import threading
 from pathlib import Path
 
-DEFAULT_STORE = Path.home() / ".corecoder" / "permissions.json"
+DEFAULT_STORE = Path.home() / ".miniagent" / "permissions.json"
 
 
 class Permission:

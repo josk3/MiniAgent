@@ -20,7 +20,7 @@ from .shell import run_shell
 
 log = logging.getLogger(__name__)
 
-HOOKS_FILE = Path.home() / ".corecoder" / "hooks.json"
+HOOKS_FILE = Path.home() / ".miniagent" / "hooks.json"
 TIMEOUT = 10  # seconds; a hung hook must not hang the agent
 
 

@@ -12,7 +12,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-CHECKPOINTS_FILE = Path.home() / ".corecoder" / "checkpoints.json"
+CHECKPOINTS_FILE = Path.home() / ".miniagent" / "checkpoints.json"
 
 @dataclass
 class _Checkpoint:

@@ -2,7 +2,7 @@
 
 Each mechanism has its own test file. This file pins the interactions, the
 places where two policies meet and the order between them decides what the
-model is told. These combinations are the part of CoreCoder that must never
+model is told. These combinations are the part of MiniAgent that must never
 be wrong, because it is where readers copy the pattern from.
 """
 
@@ -11,14 +11,14 @@ from typing import ClassVar
 
 import pytest
 
-from corecoder import Agent
-from corecoder.demo import ScriptedLLM
-from corecoder.hooks import Hooks
-from corecoder.llm import LLMResponse, ToolCall
-from corecoder.permissions import Permission
-from corecoder.tools.base import Tool
-from corecoder.tools.grep import GrepTool
-from corecoder.tools.write import WriteFileTool
+from miniagent import Agent
+from miniagent.demo import ScriptedLLM
+from miniagent.hooks import Hooks
+from miniagent.llm import LLMResponse, ToolCall
+from miniagent.permissions import Permission
+from miniagent.tools.base import Tool
+from miniagent.tools.grep import GrepTool
+from miniagent.tools.write import WriteFileTool
 
 
 def _write_call(call_id, path):

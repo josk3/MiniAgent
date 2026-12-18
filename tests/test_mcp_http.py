@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from corecoder import mcp
-from corecoder.cli import _mcp
-from corecoder.permissions import Permission
+from miniagent import mcp
+from miniagent.cli import _mcp
+from miniagent.permissions import Permission
 
 
 @pytest.fixture(params=["json", "sse"])
