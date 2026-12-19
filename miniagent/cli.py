@@ -17,6 +17,7 @@ from .config import Config
 from .hooks import load_hooks
 from .llm import LLM, LiteLLM
 from .mcp import load_mcp_tools
+from .memory import remember
 from .permissions import DEFAULT_STORE, Permission
 from .session import list_sessions, load_session, save_session
 from .tools import ALL_TOOLS
@@ -267,6 +268,15 @@ def _repl(agent: Agent, config: Config):
             else:
                 console.print(f"[dim]Nothing to compact ({before} estimated history tokens)[/dim]")
             continue
+        if user_input.startswith("/remember "):
+            value = user_input[len("/remember "):].strip()
+            name, separator, content = value.partition(" ")
+            if not separator or not content.strip():
+                console.print("[yellow]Usage: /remember <topic> <content>[/yellow]")
+            else:
+                path = remember(name, content)
+                console.print(f"[green]Memory saved: {path}[/green]")
+            continue
         if user_input == "/save":
             sid = save_session(agent.messages, config.model, context=agent.context.state())
             console.print(f"[green]Session saved: {sid}[/green]")
@@ -379,6 +389,7 @@ def _show_help():
         "  /diff          Show files modified this session\n"
         "  /undo          Revert the most recent file change\n"
         "  /plan          Toggle plan mode: read-only, then a plan to approve\n"
+        "  /remember <topic> <text> Save a long-term memory\n"
         "  /save          Save session to disk\n"
         "  /sessions      List saved sessions\n"
         "  /mcp           MCP server status; /mcp reconnect <name> revives a dead one\n"
