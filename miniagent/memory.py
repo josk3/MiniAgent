@@ -10,7 +10,7 @@ MEMORY_DIR = Path.home() / ".miniagent" / "memory"
 INDEX = MEMORY_DIR / "MEMORY.md"
 MAX_TOPIC_FILES = 5
 MAX_SESSION_MATCHES = 3
-MAX_SESSION_CHARS = 2000
+MAX_EXCERPT_CHARS = 2000
 _CJK = re.compile(r"[㐀-鿿]+")
 
 
@@ -22,10 +22,12 @@ def _terms(query: str) -> set[str]:
 
 
 def _excerpt(text: str, terms: set[str]) -> str:
+    if len(text) <= MAX_EXCERPT_CHARS:
+        return text
     lower = text.lower()
     position = min((lower.find(term) for term in terms if term in lower), default=0)
-    start = max(0, position - MAX_SESSION_CHARS // 4)
-    return text[start:start + MAX_SESSION_CHARS]
+    start = max(0, position - MAX_EXCERPT_CHARS // 4)
+    return text[start:start + MAX_EXCERPT_CHARS]
 
 
 def _text(path: Path) -> str:
@@ -39,35 +41,39 @@ def prompt_context(query: str) -> str:
     """Load the index and a few keyword-matched topic/session snippets."""
     index = _text(INDEX)
     terms = _terms(query)
-    if not index and not terms:
-        return ""
+    parts = [f"# Persistent memory index\n{index}"] if index else []
+    if not terms:
+        return "".join(parts)
 
     topics = []
     for path in sorted(MEMORY_DIR.glob("*.md")):
         if path == INDEX:
             continue
         content = _text(path)
-        searchable = f"{path.stem} {content}".lower()
-        if terms and any(term in searchable for term in terms):
-            topics.append((path, content))
-    parts = [f"# Persistent memory index\n{index}"] if index else []
-    parts.extend(f"## {path.name}\n{content}" for path, content in topics[:MAX_TOPIC_FILES])
+        name, body = path.stem.lower(), content.lower()
+        score = sum(2 * (term in name) + (term in body) for term in terms)
+        if score:
+            topics.append((score, path, content))
+    topics.sort(key=lambda item: item[0], reverse=True)  # ties keep filename order
+    for _, path, content in topics[:MAX_TOPIC_FILES]:
+        excerpt = _excerpt(content, terms)
+        note = f" (excerpt; read_file: {path})" if len(excerpt) < len(content) else ""
+        parts.append(f"## {path.name}{note}\n{excerpt}")
 
     matches = []
-    if terms:
-        for path in sorted(SESSIONS_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
-            data = _text(path)
-            try:
-                messages = json.loads(data).get("messages", [])
-            except (json.JSONDecodeError, AttributeError):
-                continue
-            text = " ".join(str(message.get("content", "")) for message in messages if isinstance(message, dict))
-            if not any(term in text.lower() for term in terms):
-                continue
-            excerpt = _excerpt(text, terms)
-            matches.append(f"## Past session {path.stem}\n{excerpt}")
-            if len(matches) >= MAX_SESSION_MATCHES:
-                break
+    for path in sorted(SESSIONS_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        data = _text(path)
+        try:
+            messages = json.loads(data).get("messages", [])
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        text = " ".join(str(message.get("content", "")) for message in messages if isinstance(message, dict))
+        lower = text.lower()
+        if not any(term in lower for term in terms):
+            continue
+        matches.append(f"## Past session {path.stem}\n{_excerpt(text, terms)}")
+        if len(matches) >= MAX_SESSION_MATCHES:
+            break
     parts.extend(matches)
     return "\n\n".join(parts)
 

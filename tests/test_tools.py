@@ -381,6 +381,27 @@ def test_grep_finds_pattern():
     assert "test_grep" in r
 
 
+def test_grep_files_and_content(tmp_path):
+    grep = get_tool("grep")
+    source = tmp_path / "example.py"
+    source.write_bytes(b"needle\r\nother\r\nneedle\r\n")
+    (tmp_path / "notes.txt").write_text("needle")
+    args = {"pattern": r"needle\Z", "path": str(tmp_path), "include": "*.py"}
+    assert grep.execute(**args) == f"{source}:1: needle\n{source}:3: needle"
+    assert grep.execute(**args, mode="files") == str(source)
+    assert "Error: mode" in grep.execute(**args, mode="unknown")
+
+
+def test_grep_limits_both_modes(tmp_path):
+    grep = get_tool("grep")
+    for i in range(201):
+        (tmp_path / f"{i}.py").write_text("hit\nhit\n")
+    for mode in ("files", "content"):
+        lines = grep.execute("hit", path=str(tmp_path), mode=mode).splitlines()
+        assert len(lines) == 201 and "200 match limit" in lines[-1]
+        assert len(set(lines[:-1])) == 200
+
+
 def test_grep_invalid_regex():
     grep = get_tool("grep")
     r = grep.execute(pattern="[invalid")

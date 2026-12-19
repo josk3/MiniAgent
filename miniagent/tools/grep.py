@@ -14,7 +14,7 @@ class GrepTool(Tool):
     name = "grep"
     description = (
         "Search file contents with regex. "
-        "Returns matching lines with file path and line number."
+        "Return matching lines with path and line number, or just matching paths."
     )
     parameters: ClassVar[dict] = {
         "type": "object",
@@ -27,6 +27,11 @@ class GrepTool(Tool):
                 "type": "string",
                 "description": "File or directory to search (default: cwd)",
             },
+            "mode": {
+                "type": "string",
+                "enum": ["content", "files"],
+                "description": "Matching lines (content, default) or one path per matching file (files).",
+            },
             "include": {
                 "type": "string",
                 "description": "Only search files matching this glob (e.g. '*.py')",
@@ -35,7 +40,9 @@ class GrepTool(Tool):
         "required": ["pattern"],
     }
 
-    def execute(self, pattern: str, path: str = ".", include: str | None = None) -> str:
+    def execute(self, pattern: str, path: str = ".", include: str | None = None, mode: str = "content") -> str:
+        if mode not in ("content", "files"):
+            return "Error: mode must be 'content' or 'files'"
         try:
             regex = re.compile(pattern)
         except re.error as e:
@@ -55,25 +62,24 @@ class GrepTool(Tool):
         matches = []
         for fp in files:
             try:
-                text = fp.read_text(encoding="utf-8", errors="ignore")
+                with fp.open(encoding="utf-8", errors="ignore") as stream:
+                    for lineno, line in enumerate(stream, 1):
+                        if not regex.search(line.removesuffix("\n")):
+                            continue
+                        matches.append(str(fp) if mode == "files" else f"{fp}:{lineno}: {line.rstrip()}")
+                        if mode == "files" or len(matches) >= 200:
+                            break
             except OSError:
                 continue
-            for lineno, line in enumerate(text.splitlines(), 1):
-                if regex.search(line):
-                    matches.append(f"{fp}:{lineno}: {line.rstrip()}")
-                    if len(matches) >= 200:
-                        matches.append("... (200 match limit reached)")
-                        if scan_truncated:
-                            matches.append(scan_limit_msg)
-                        return "\n".join(matches)
+            if len(matches) >= 200:
+                matches.append("... (200 match limit reached)")
+                break
 
-        if matches:
-            if scan_truncated:
-                matches.append(scan_limit_msg)
-            return "\n".join(matches)
+        if not matches:
+            matches.append("No matches found in scanned files." if scan_truncated else "No matches found.")
         if scan_truncated:
-            return f"No matches found in scanned files.\n{scan_limit_msg}"
-        return "No matches found."
+            matches.append(scan_limit_msg)
+        return "\n".join(matches)
 
     @staticmethod
     def _walk(root: Path, include: str | None) -> tuple[list[Path], bool]:

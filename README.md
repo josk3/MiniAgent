@@ -2,7 +2,7 @@
 
 # MiniAgent
 
-**The nanoGPT of coding agents. A 1.5k-line engine inside 3,395 readable lines of pure Python: understand how a coding agent actually works, then fork your own.**
+**The nanoGPT of coding agents. A 1.5k-line engine inside 3,415 readable lines of pure Python: understand how a coding agent actually works, then fork your own.**
 
 *learn from it · fork it · ship something better*
 
@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/python-3.10+-blue)](https://python.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Tests](https://github.com/he-yufeng/CoreCoder/actions/workflows/ci.yml/badge.svg)](https://github.com/he-yufeng/CoreCoder/actions)
-[![engine](https://img.shields.io/badge/engine-1482_LoC-blue)](article/00-index_EN.md)
+[![engine](https://img.shields.io/badge/engine-1490_LoC-blue)](article/00-index_EN.md)
 [![essays](https://img.shields.io/badge/source--reading-8_bilingual-orange)](article/00-index_EN.md)
 
 </div>
@@ -25,7 +25,7 @@
 
 | | MiniAgent | Claude Code | aider | nanoGPT |
 |---|---|---|---|---|
-| Lines of code | ~1,482 engine / 3,395 total | hundreds of thousands (closed) | tens of thousands of Python | ~600 (two files) |
+| Lines of code | ~1,490 engine / 3,415 total | hundreds of thousands (closed) | tens of thousands of Python | ~600 (two files) |
 | Time to read it all | one afternoon | can't (closed) | a few days of slogging | one afternoon |
 | Breakpoint, change, rerun? | yes, every line | no | yes, but there's a lot | yes |
 | What it's for | understand one, then fork your own | production coding assistant | terminal pair-programming | minimal GPT for teaching |
@@ -36,7 +36,7 @@ The nanoGPT column is there as a reference point: minimal, readable, but it teac
 
 I've always felt coding agents get talked about as if they were arcane. Strip a tool like Claude Code or Cursor all the way down and the core is a `while` loop wrapped around a large model, plus seven or eight tools that let it actually do things. The hard part was never the loop; it's everything the loop has to cope with once it meets the real world. MiniAgent is the minimal version that writes that core out honestly.
 
-The engine (loop, model interface, context, tools, sessions) is 1,482 lines once you drop blank lines and comments. Counting the outer CLI, config and packaging too, the whole package is 27 files: 3,395 physical lines, 2,816 net, every one short enough to read in a single sitting. The growth since the original 1,161-line snapshot went into visible features: plan mode, hooks and checkpoints, each documented below.
+The engine (loop, model interface, context, tools, sessions) is 1,490 lines once you drop blank lines and comments. Counting the outer CLI, config and packaging too, the whole package is 27 files: 3,415 physical lines, 2,834 net, every one short enough to read in a single sitting. The growth since the original 1,161-line snapshot went into visible features: plan mode, hooks and checkpoints, each documented below.
 
 And it really runs: reads and writes files, executes shell, spawns sub-agents, compacts context in three tiers, and tells you the tokens and dollars a run burned whenever you ask. Anything that would mutate your disk or run a command stops for your consent first. The suite has 363 offline tests and an opt-in live smoke test. But the point of it running isn't to become your daily driver. It runs so the walkthrough can't lie: a reference that shows how an agent works has to actually work.
 
@@ -89,7 +89,7 @@ Laid out flat, the whole project is this big. Skim it before you clone and you'l
 
 ```
 miniagent/
-├── agent.py        agent loop + parallel tool exec       274 lines   ← start here
+├── agent.py        agent loop + parallel tool exec       281 lines   ← start here
 ├── llm.py          streaming client + retry + cost        364 lines
 ├── context.py      bounded request views + summaries       130 lines
 ├── session.py      save / resume + path-traversal guard    99 lines
@@ -98,7 +98,8 @@ miniagent/
 ├── shell.py        POSIX shell routing (Git Bash on Windows) 61 lines
 ├── mcp.py          MCP tools, text resources + stdio      313 lines
 ├── mcp_http.py     remote Streamable HTTP transport       211 lines
-├── prompt.py       system prompt                           41 lines
+├── memory.py       ranked notes + session excerpts         93 lines
+├── prompt.py       system prompt                           47 lines
 ├── cli.py          REPL + slash commands + one-shot       397 lines
 ├── config.py       env-var config                          55 lines
 ├── checkpoints.py  /undo snapshot and restore              125 lines
@@ -106,9 +107,9 @@ miniagent/
 └── tools/
     ├── bash.py       shell + dangerous-command gate + cd  203 lines
     ├── edit.py       unique-match search/replace + diff   117 lines
-    ├── grep.py       content search                        93 lines
+    ├── grep.py       content search                        99 lines
     ├── glob_tool.py  filename matching                     52 lines
-    ├── read.py       file read                             56 lines
+    ├── read.py       file read                             70 lines
     ├── write.py      file write                            48 lines
     ├── todo.py       agent-maintained task checklist       79 lines
     ├── agent.py      sub-agent teams + isolation         224 lines
@@ -194,7 +195,7 @@ Once you understand it, the natural next step is to fork. Getting started doesn'
 
 - **Swap in a model you actually use.** It's the two env vars from above; `llm.py` (364 lines) is the entry point for all provider adaptation.
 - **Add a tool of your own.** Write a new file against the tool base class in `tools/base.py` (32 lines): run tests, fetch a page, call an LSP, whatever. The end of the second essay walks you through your first one by hand.
-- **Rewrite the system prompt.** `prompt.py` is all of 41 lines; change one line and you'll watch the agent's temperament shift. It's the cheapest "change one thing, see a result" in the whole project.
+- **Rewrite the system prompt.** `prompt.py` is all of 47 lines; change one line and you'll watch the agent's temperament shift. It's the cheapest "change one thing, see a result" in the whole project.
 - **Import it as a library.** The top level exports `Agent`, `LLM`, and `Config`, ready to embed in your own program:
 
 ```python

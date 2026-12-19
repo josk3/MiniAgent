@@ -2,7 +2,7 @@
 
 如果只能用一句话解释编码 agent，我会这么说：它是一个循环，反复地问模型「下一步干什么」，照着模型说的去动手，把结果再讲给模型听，直到模型说「不用动手了，我有答案了」。
 
-听起来朴素到有点失望。但这就是真相。Claude Code 把这件事做到了几十万行，可那个最中心的东西，公开拆解里叫 `query.ts`，它的主体是一个一千七百行上下的 `while` 循环。MiniAgent 把同一个循环写在 `miniagent/agent.py`（279 行，连空行带注释）里。两者形状一模一样，区别只是后者你能一眼看完。
+听起来朴素到有点失望。但这就是真相。Claude Code 把这件事做到了几十万行，可那个最中心的东西，公开拆解里叫 `query.ts`，它的主体是一个一千七百行上下的 `while` 循环。MiniAgent 把同一个循环写在 `miniagent/agent.py`（281 行，连空行带注释）里。两者形状一模一样，区别只是后者你能一眼看完。
 
 这一篇，我们就把这个循环逐段读透。
 
@@ -14,11 +14,12 @@
 def chat(self, user_input: str, on_token=None, on_tool=None) -> str:
     """Process one user message. May involve multiple LLM/tool rounds."""
     self.messages.append({"role": "user", "content": user_input})
+    memory = prompt_context(user_input)
     self.context.maybe_compress(self.messages, self.llm)
 
     for _ in range(self.max_rounds):
         resp = self.llm.chat(
-            messages=self._full_messages(),
+            messages=self._full_messages(memory),
             tools=self._tool_schemas(),
             on_token=on_token,
         )
