@@ -9,7 +9,7 @@ Between understanding and building sits a single act of doing. This piece carrie
 First confirm the starting point is good.
 
 ```bash
-# fork he-yufeng/MiniAgent to your own account on GitHub, then
+# fork josk3/MiniAgent to your own account on GitHub, then
 git clone https://github.com/<your-username>/MiniAgent
 cd MiniAgent
 pip install -e .
@@ -97,7 +97,7 @@ ALL_TOOLS = [
 ]
 ```
 
-Run it and ask "fetch https://raw.githubusercontent.com/he-yufeng/CoreCoder/main/README.md and tell me what this project does," and it'll call `fetch_url` and then explain it to you.
+Run it and ask "fetch https://raw.githubusercontent.com/josk3/MiniAgent/main/README.md and tell me what this project does," and it'll call `fetch_url` and then explain it to you.
 
 This little tool actually puts several lessons from the earlier pieces to use. Truncation keeping head and tail is the trick that recurred in pieces two and four. Decoding with `errors="replace"` and turning any exception into one line of plain language via a big try-except is also the "don't pass bad data's buck to the user" you've seen all along. And there's the one from piece five that matters most to take to heart: can your tool withstand being called concurrently? This `fetch_url` can, because it has no shared mutable state at all; each call brings its own URL and produces its own result, and two threads running it at once don't interfere. That isn't luck, it's design. A tool you can make stateless, don't add state to; that's the most effortless way to make your tool concurrency-safe by default.
 

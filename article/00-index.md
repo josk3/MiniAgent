@@ -38,7 +38,7 @@ MiniAgent 做的事，是把这套骨架压缩成不到一千五百行的纯 Pyt
 读之前先让它在你机器上活一次，后面所有代码你才有体感。
 
 ```bash
-git clone https://github.com/he-yufeng/CoreCoder
+git clone https://github.com/josk3/MiniAgent.git
 cd MiniAgent
 pip install -e .
 ```
